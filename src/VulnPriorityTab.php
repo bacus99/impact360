@@ -190,13 +190,14 @@ class VulnPriorityTab extends CommonGLPI
 
         // Freshness is judged on the last SUCCESS of each feed, not on the last
         // attempt — a refresh that ran but failed leaves the data as old as before.
+        $never = [
+            'KEV'  => __('CISA KEV data has never been refreshed successfully — CVEs are not being checked against the known-exploited list.', 'impact360'),
+            'EPSS' => __('EPSS data has never been refreshed successfully — CVEs without a cached EPSS score are scored with neutral exploitability.', 'impact360'),
+        ];
         foreach (['KEV' => 'kev_age', 'EPSS' => 'epss_age'] as $feed => $ageKey) {
             $age = $i[$ageKey];
             if ($age === null) {
-                echo '<div class="uxc-vp-note">' . self::e(sprintf(
-                    __('%s data has never been refreshed successfully — exploitability is treated as unknown (neutral) for every CVE below.', 'impact360'),
-                    $feed
-                )) . '</div>';
+                echo '<div class="uxc-vp-note">' . self::e($never[$feed]) . '</div>';
             } elseif ($age >= VulnIntel::STALE_DAYS) {
                 echo '<div class="uxc-vp-note">' . self::e(sprintf(
                     __('%1$s data was last refreshed successfully %2$d days ago — scores may miss newly listed exploited CVEs.', 'impact360'),
@@ -222,17 +223,22 @@ class VulnPriorityTab extends CommonGLPI
      */
     private static function renderCoverageNotice(array $v, array $labels): void
     {
+        foreach (CveExposure::healthNotes(array_keys($labels)) as $note) {
+            echo '<div class="uxc-vp-note">' . self::e($note) . '</div>';
+        }
         if (!empty($v['partial'])) {
             echo '<div class="uxc-vp-note">' . self::e(sprintf(
                 __('Partial score: computed from %s only. Other scanner sources are not installed or not available to you, so their findings and Armis device risk (if applicable) are not included and the priority may be understated.', 'impact360'),
                 implode(', ', $labels)
             )) . '</div>';
         }
-        if ((int) $v['unknown_intel'] > 0 && $v['cves'] !== []) {
+        // When the cache is empty, renderIntelNotice() already says so — don't repeat it.
+        $cacheEmpty = ($v['intel']['rows'] ?? 0) === 0;
+        if ((int) $v['unknown_intel'] > 0 && $v['cves'] !== [] && !$cacheEmpty) {
             echo '<div class="uxc-vp-note">' . self::e(sprintf(
                 _n(
-                    '%d CVE has no KEV/EPSS data yet and was scored with neutral exploitability (×0.6).',
-                    '%d CVEs have no KEV/EPSS data yet and were scored with neutral exploitability (×0.6).',
+                    '%d CVE has no KEV/EPSS data yet, so its exploitability was not taken from threat intel (neutral, or the scanner\'s own exploit flag).',
+                    '%d CVEs have no KEV/EPSS data yet, so their exploitability was not taken from threat intel (neutral, or the scanner\'s own exploit flag).',
                     (int) $v['unknown_intel'],
                     'impact360'
                 ),

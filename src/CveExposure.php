@@ -140,6 +140,78 @@ class CveExposure
     }
 
     /**
+     * Run-health notes for the given sources: one sentence per source whose
+     * cron sync is not demonstrably healthy, so a dead sync can't pass for a
+     * clean "nothing found". Uses each scanner plugin's optional
+     * `Plugin<X>Exposure::sourceHealth()` (synced_at / stale / state, read from
+     * its own runs table, no API call). A plugin that doesn't provide it yet
+     * (armissync today) contributes nothing — absent is "unknown", not "fine".
+     * Only sources usable in this session are considered (fail-closed), and a
+     * failing accessor is skipped, never fatal.
+     *
+     * @param list<string>|null $keys restrict to these source keys (null = all usable)
+     * @return list<string> plain-text sentences (escape on output)
+     */
+    public static function healthNotes(?array $keys = null): array
+    {
+        $notes = [];
+        foreach (self::usableSources() as $key => $src) {
+            if ($keys !== null && !in_array($key, $keys, true)) {
+                continue;
+            }
+            $cls = preg_replace('/Vulnerability$/', 'Exposure', (string) $src['class']);
+            if (!is_string($cls) || !class_exists($cls) || !method_exists($cls, 'sourceHealth')) {
+                continue;
+            }
+            try {
+                $h = $cls::sourceHealth();
+            } catch (\Throwable $e) {
+                error_log('[Impact360] CveExposure::healthNotes(' . $key . ') failed: ' . $e->getMessage());
+                continue;
+            }
+            if (!is_array($h)) {
+                continue;
+            }
+
+            $state = (string) ($h['state'] ?? '');
+            $last  = !empty($h['synced_at']) ? substr((string) $h['synced_at'], 0, 16) : null;
+            $label = (string) $src['label'];
+
+            $stale = !empty($h['stale']);
+
+            // 'unknown' = the plugin's runs table is unreadable: the sibling
+            // contract says show nothing (we can't tell either way).
+            if ($state === 'unknown' || $state === 'fresh' || $state === 'degraded') {
+                continue;
+            }
+            if ($state === 'never' || ($state === 'stale' && $last === null)) {
+                $notes[] = sprintf(__('%s has no completed sync on record — its findings may be missing or out of date.', 'impact360'), $label);
+            } elseif ($state === 'failing') {
+                $notes[] = sprintf(
+                    __('The latest %1$s sync failed (last success: %2$s) — its findings may be out of date.', 'impact360'),
+                    $label,
+                    $last ?? __('never', 'impact360')
+                );
+            } elseif ($state === 'interrupted') {
+                // The scanner plugins' sourceHealth() may judge a run "stuck"
+                // after a shorter window than the plugin's own (defendersync:
+                // 3 h vs 12 h), so a long healthy pass reads as interrupted.
+                // Warn only when the sync is also stale (no recent success).
+                if ($stale) {
+                    $notes[] = sprintf(
+                        __('The latest %1$s sync did not finish (last success: %2$s) — its findings may be out of date.', 'impact360'),
+                        $label,
+                        $last ?? __('never', 'impact360')
+                    );
+                }
+            } elseif ($stale) {
+                $notes[] = sprintf(__('%1$s has not synced successfully since %2$s — its findings may be out of date.', 'impact360'), $label, $last ?? '?');
+            }
+        }
+        return $notes;
+    }
+
+    /**
      * Every asset that currently has $cve open (status = vulnerable), across
      * every itemtype the scanners cover, with per-source detail. A source
      * absent from an asset's 'sources' entry either doesn't flag this CVE

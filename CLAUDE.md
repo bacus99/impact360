@@ -82,6 +82,11 @@ impact360/
   has, check `glpi_plugin_pentesttoolssync_vulnerabilities_items.cve` for that
   asset first (rows older than pentesttoolssync 1.2.5 hold no per-finding CVE
   until the next nightly sync).**
+  `CveExposure::healthNotes()` additionally reads each scanner's optional
+  `Plugin<X>Exposure::sourceHealth()` (synced_at/stale/state from its RunHealth
+  runs table) to warn on Vuln Priority + Coverage Gaps when a sync is dead;
+  nexposesync/defendersync provide it, armissync doesn't yet (→ no note, not
+  "healthy"). Not run against a live GLPI when written.
   `CveExposure` reads them read-only, guarded by `Plugin::isPluginActive` +
   `class_exists` + `tableExists` + `Session::haveRight` per source — a session
   missing a source's right never sees that source's data at all (fail-closed,

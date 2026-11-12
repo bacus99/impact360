@@ -95,8 +95,8 @@ class VulnIntel
         // feed actually succeeded, so the UI can tell "ran today" from
         // "data is current". A failed feed keeps its previous kev_ok/epss_ok.
         $prev  = self::lastRun();
-        $kevOk = $prev['kev_ok'] ?? null;
-        $epsOk = $prev['epss_ok'] ?? null;
+        $kevOk = self::lastOk($prev, 'kev_ok', 'KEV:');
+        $epsOk = self::lastOk($prev, 'epss_ok', 'EPSS:');
 
         try {
             $out['kev'] = self::refreshKev();
@@ -134,6 +134,28 @@ class VulnIntel
         return is_array($last) ? $last : [];
     }
 
+    /**
+     * Last SUCCESS time of one feed from a decoded 'intel_last_refresh' value.
+     * A row written before kev_ok/epss_ok existed has only the attempt time
+     * 'at': trust it only if that run recorded no error for the feed. Used by
+     * both refresh() (so a failing first run after upgrade keeps the old
+     * success) and status().
+     *
+     * @param array<string,mixed> $last
+     */
+    private static function lastOk(array $last, string $okKey, string $errPrefix): ?string
+    {
+        if (array_key_exists($okKey, $last)) {
+            return is_string($last[$okKey]) ? $last[$okKey] : null;
+        }
+        foreach ((array) ($last['errors'] ?? []) as $e) {
+            if (strncmp((string) $e, $errPrefix, strlen($errPrefix)) === 0) {
+                return null;
+            }
+        }
+        return isset($last['at']) && is_string($last['at']) ? $last['at'] : null;
+    }
+
     /** Whole days since a 'Y-m-d H:i:s' timestamp, or null if it is empty/unparseable. */
     public static function ageDays(?string $ts): ?int
     {
@@ -160,21 +182,9 @@ class VulnIntel
         }
         $last = self::lastRun();
 
-        // Rows written before kev_ok/epss_ok existed: trust the attempt time
-        // only if that run recorded no error for the feed.
         $errs   = array_values((array) ($last['errors'] ?? []));
-        $legacy = static function (string $prefix) use ($last, $errs): ?string {
-            foreach ($errs as $e) {
-                if (strncmp((string) $e, $prefix, strlen($prefix)) === 0) {
-                    return null;
-                }
-            }
-            return isset($last['at']) ? (string) $last['at'] : null;
-        };
-        $kevOk  = array_key_exists('kev_ok', $last) ? $last['kev_ok'] : $legacy('KEV:');
-        $epssOk = array_key_exists('epss_ok', $last) ? $last['epss_ok'] : $legacy('EPSS:');
-        $kevOk  = is_string($kevOk) ? $kevOk : null;
-        $epssOk = is_string($epssOk) ? $epssOk : null;
+        $kevOk  = self::lastOk($last, 'kev_ok', 'KEV:');
+        $epssOk = self::lastOk($last, 'epss_ok', 'EPSS:');
 
         $rows = 0;
         $kev  = 0;
@@ -277,9 +287,12 @@ class VulnIntel
                 'cve'   => implode(',', $batch),
                 'limit' => self::EPSS_BATCH,
             ]);
-            $rows = $data['data'] ?? [];
+            // The API always answers {"status":"OK","data":[...]}. A 200 without a
+            // 'data' list is an error envelope / schema change: fail the feed so
+            // epss_ok does not advance on a refresh that wrote nothing.
+            $rows = $data['data'] ?? null;
             if (!is_array($rows)) {
-                continue;
+                throw new \RuntimeException('unexpected EPSS payload (no "data" list)');
             }
             foreach ($rows as $r) {
                 if (!is_array($r)) {

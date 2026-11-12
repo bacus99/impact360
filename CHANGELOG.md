@@ -19,6 +19,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   attempt and the last success per feed. No schema change (extra keys in the
   existing `intel_last_refresh` config JSON; older values fall back safely).
 - Scoring weights and tiers are unchanged.
+- **Scanner sync health on Vuln Priority and Coverage Gaps.** When nexposesync
+  or defendersync report (via their `Plugin<X>Exposure::sourceHealth()`) that
+  their cron sync is stale, failing, interrupted or has never completed, both
+  pages show a notice naming the source and its last success, so a dead sync
+  no longer looks like "nothing found" / "not found". Read-only, guarded
+  (`class_exists` + `method_exists`, per-source rights, errors swallowed). A
+  plugin without the accessor (armissync today) shows nothing — unknown, not
+  "fine". State `unknown` (the scanner's runs table unreadable) shows nothing,
+  per that plugin's contract; `interrupted` only warns when the sync is also
+  stale (defendersync's `sourceHealth()` uses a 3 h stuck window against its
+  own 12 h, so a long healthy pass reads as interrupted).
+
+### Fixed
+- `VulnIntel`: a 200 EPSS response without a `data` list now fails the feed
+  instead of recording a success; a failed first refresh after upgrading no
+  longer erases the previous last-success time (shared `lastOk()` helper).
+- Vuln Priority notices no longer claim a fixed ×0.6, no longer repeat when the
+  cache is empty, and say what each never-refreshed feed actually affects.
 
 ## [1.4.0] - 2026-11-04
 

@@ -18,6 +18,7 @@
 
 use GlpiPlugin\Impact360\Config;
 use GlpiPlugin\Impact360\CoverageMatrix;
+use GlpiPlugin\Impact360\CveExposure;
 
 // No include of GLPI's inc/includes.php: the kernel has already booted before a plugin script runs (GLPI 11 and 12); the relative path fails when the plugin lives in a marketplace directory outside the GLPI root.
 
@@ -100,6 +101,10 @@ if ($missing !== []) {
         __('Not shown (plugin inactive, not installed, or no read right): %s', 'impact360'),
         implode(', ', array_map(static fn(array $s): string => $s['label'], $missing))
     )) . '</div>';
+}
+// A source whose sync is dead shows "not found" for everything it stopped refreshing — say so.
+foreach (CveExposure::healthNotes($keys) as $note) {
+    echo '<div class="uxc-cov-note">' . $e($note) . '</div>';
 }
 if ($data['truncated']) {
     echo '<div class="uxc-cov-note">' . $e(sprintf(

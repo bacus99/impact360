@@ -136,7 +136,7 @@ class VulnPriority
      * Everything the tab shows for one CI.
      *
      * @return array{
-     *   sources:list<string>, priority:int, tier:string, top_cve:?string,
+     *   sources:list<string>, partial:bool, unknown_intel:int, priority:int, tier:string, top_cve:?string,
      *   counts:array{cves:int,kev:int,skipped:int,per_source:array<string,int>},
      *   armis:?array{risk_level:int,business_impact:string,tier:string,last_seen:?string},
      *   criticality:array{level:int,apps:list<array<string,mixed>>,dependents:int,reasons:list<string>},
@@ -202,8 +202,20 @@ class VulnPriority
 
         $priority = $cves === [] ? 0 : (int) $cves[0]['score'];
 
+        // Score-coverage disclosure. A source the session can't use is simply
+        // absent (not installed, or no right) — we deliberately don't say
+        // which, so a session without a source's right doesn't learn it exists.
+        $unknownIntel = 0;
+        foreach ($cves as $row) {
+            if (!$row['intel_known']) {
+                $unknownIntel++;
+            }
+        }
+
         return [
             'sources'     => array_keys($sources),
+            'partial'     => count($sources) < count(self::SOURCE_KEYS),
+            'unknown_intel' => $unknownIntel,
             'priority'    => $priority,
             'tier'        => self::tier($priority, $cves !== []),
             'top_cve'     => $cves[0]['cve'] ?? null,

@@ -72,6 +72,7 @@ class VulnPriorityTab extends CommonGLPI
         echo '<div class="uxc-vp">';
         self::renderSummary($v);
         self::renderIntelNotice($v);
+        self::renderCoverageNotice($v, $labels);
         self::renderTable($v, $labels);
         self::renderFormula();
         echo '</div>';
@@ -184,10 +185,59 @@ class VulnPriorityTab extends CommonGLPI
             echo '<div class="uxc-vp-note">'
                 . self::e(__('CISA KEV / EPSS data has not been loaded yet — scores below assume "unknown exploitability" (neutral). Run Setup → Plugins → Impact360 → Refresh threat intel, or wait for the daily automatic action.', 'impact360'))
                 . '</div>';
-        } elseif ($i['errors'] !== []) {
+            return;
+        }
+
+        // Freshness is judged on the last SUCCESS of each feed, not on the last
+        // attempt — a refresh that ran but failed leaves the data as old as before.
+        foreach (['KEV' => 'kev_age', 'EPSS' => 'epss_age'] as $feed => $ageKey) {
+            $age = $i[$ageKey];
+            if ($age === null) {
+                echo '<div class="uxc-vp-note">' . self::e(sprintf(
+                    __('%s data has never been refreshed successfully — exploitability is treated as unknown (neutral) for every CVE below.', 'impact360'),
+                    $feed
+                )) . '</div>';
+            } elseif ($age >= VulnIntel::STALE_DAYS) {
+                echo '<div class="uxc-vp-note">' . self::e(sprintf(
+                    __('%1$s data was last refreshed successfully %2$d days ago — scores may miss newly listed exploited CVEs.', 'impact360'),
+                    $feed,
+                    $age
+                )) . '</div>';
+            }
+        }
+        if ($i['errors'] !== []) {
             echo '<div class="uxc-vp-note">'
-                . self::e(sprintf(__('Last threat-intel refresh (%s) had errors: %s', 'impact360'), (string) $i['at'], implode('; ', $i['errors'])))
+                . self::e(sprintf(__('Last threat-intel refresh attempt (%s) had errors: %s', 'impact360'), (string) $i['at'], implode('; ', $i['errors'])))
                 . '</div>';
+        }
+    }
+
+    /**
+     * Say plainly when the score was computed from less than everything: a
+     * scanner source missing for this session, or CVEs with no KEV/EPSS data.
+     * An understated score must not read as a clean one.
+     *
+     * @param array<string,mixed> $v
+     * @param array<string,string> $labels source key => label (usable sources only)
+     */
+    private static function renderCoverageNotice(array $v, array $labels): void
+    {
+        if (!empty($v['partial'])) {
+            echo '<div class="uxc-vp-note">' . self::e(sprintf(
+                __('Partial score: computed from %s only. Other scanner sources are not installed or not available to you, so their findings and Armis device risk (if applicable) are not included and the priority may be understated.', 'impact360'),
+                implode(', ', $labels)
+            )) . '</div>';
+        }
+        if ((int) $v['unknown_intel'] > 0 && $v['cves'] !== []) {
+            echo '<div class="uxc-vp-note">' . self::e(sprintf(
+                _n(
+                    '%d CVE has no KEV/EPSS data yet and was scored with neutral exploitability (×0.6).',
+                    '%d CVEs have no KEV/EPSS data yet and were scored with neutral exploitability (×0.6).',
+                    (int) $v['unknown_intel'],
+                    'impact360'
+                ),
+                (int) $v['unknown_intel']
+            )) . '</div>';
         }
     }
 

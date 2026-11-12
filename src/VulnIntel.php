@@ -32,6 +32,7 @@ class VulnIntel
     public const TABLE          = 'glpi_plugin_impact360_cve_intel';
     public const CRON_NAME      = 'VulnIntel';
     public const CRON_FREQUENCY = 86400;   // daily
+    public const STALE_DAYS     = 3;       // a feed with no success for this long is flagged stale
 
     private const KEV_URL        = 'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json';
     private const EPSS_URL       = 'https://api.first.org/data/v1/epss';
@@ -90,8 +91,16 @@ class VulnIntel
             return $out;
         }
 
+        // 'at' is the ATTEMPT time; kev_ok / epss_ok advance only when that
+        // feed actually succeeded, so the UI can tell "ran today" from
+        // "data is current". A failed feed keeps its previous kev_ok/epss_ok.
+        $prev  = self::lastRun();
+        $kevOk = $prev['kev_ok'] ?? null;
+        $epsOk = $prev['epss_ok'] ?? null;
+
         try {
             $out['kev'] = self::refreshKev();
+            $kevOk = date('Y-m-d H:i:s');
         } catch (\Throwable $e) {
             $out['errors'][] = 'KEV: ' . $e->getMessage();
             error_log('[Impact360] VulnIntel KEV refresh failed: ' . $e->getMessage());
@@ -99,26 +108,48 @@ class VulnIntel
 
         try {
             $out['epss'] = self::refreshEpss();
+            $epsOk = date('Y-m-d H:i:s');
         } catch (\Throwable $e) {
             $out['errors'][] = 'EPSS: ' . $e->getMessage();
             error_log('[Impact360] VulnIntel EPSS refresh failed: ' . $e->getMessage());
         }
 
         Config::set('intel_last_refresh', json_encode([
-            'at'     => date('Y-m-d H:i:s'),
-            'kev'    => $out['kev'],
-            'epss'   => $out['epss'],
-            'errors' => $out['errors'],
+            'at'      => date('Y-m-d H:i:s'),
+            'kev'     => $out['kev'],
+            'epss'    => $out['epss'],
+            'errors'  => $out['errors'],
+            'kev_ok'  => $kevOk,
+            'epss_ok' => $epsOk,
         ]));
 
         return $out;
+    }
+
+    /** Decoded 'intel_last_refresh' config value, or [] if never written / unreadable. */
+    private static function lastRun(): array
+    {
+        $raw  = Config::get('intel_last_refresh');
+        $last = $raw !== null ? json_decode($raw, true) : null;
+        return is_array($last) ? $last : [];
+    }
+
+    /** Whole days since a 'Y-m-d H:i:s' timestamp, or null if it is empty/unparseable. */
+    public static function ageDays(?string $ts): ?int
+    {
+        $t = ($ts !== null && $ts !== '') ? strtotime($ts) : false;
+        return $t === false ? null : max(0, (int) floor((time() - $t) / 86400));
     }
 
     /**
      * Last refresh outcome, or null if it never ran. 'rows' / 'kev_rows' are
      * live counts so the UI can say "cache is empty" even after a failed run.
      *
-     * @return array{at:?string,errors:list<string>,rows:int,kev_rows:int}|null
+     * 'at' = last ATTEMPT; 'kev_ok' / 'epss_ok' = last SUCCESS of that feed
+     * (null = never succeeded / unknown); '*_age' = whole days since that
+     * success (null when none).
+     *
+     * @return array{at:?string,errors:list<string>,rows:int,kev_rows:int,kev_ok:?string,epss_ok:?string,kev_age:?int,epss_age:?int}|null
      */
     public static function status(): ?array
     {
@@ -127,8 +158,23 @@ class VulnIntel
         if (!$DB->tableExists(self::TABLE)) {
             return null;
         }
-        $raw  = Config::get('intel_last_refresh');
-        $last = $raw !== null ? json_decode($raw, true) : null;
+        $last = self::lastRun();
+
+        // Rows written before kev_ok/epss_ok existed: trust the attempt time
+        // only if that run recorded no error for the feed.
+        $errs   = array_values((array) ($last['errors'] ?? []));
+        $legacy = static function (string $prefix) use ($last, $errs): ?string {
+            foreach ($errs as $e) {
+                if (strncmp((string) $e, $prefix, strlen($prefix)) === 0) {
+                    return null;
+                }
+            }
+            return isset($last['at']) ? (string) $last['at'] : null;
+        };
+        $kevOk  = array_key_exists('kev_ok', $last) ? $last['kev_ok'] : $legacy('KEV:');
+        $epssOk = array_key_exists('epss_ok', $last) ? $last['epss_ok'] : $legacy('EPSS:');
+        $kevOk  = is_string($kevOk) ? $kevOk : null;
+        $epssOk = is_string($epssOk) ? $epssOk : null;
 
         $rows = 0;
         $kev  = 0;
@@ -140,10 +186,14 @@ class VulnIntel
         }
 
         return [
-            'at'       => is_array($last) ? ($last['at'] ?? null) : null,
-            'errors'   => is_array($last) ? array_values((array) ($last['errors'] ?? [])) : [],
+            'at'       => $last['at'] ?? null,
+            'errors'   => $errs,
             'rows'     => $rows,
             'kev_rows' => $kev,
+            'kev_ok'   => $kevOk,
+            'epss_ok'  => $epssOk,
+            'kev_age'  => self::ageDays($kevOk),
+            'epss_age' => self::ageDays($epssOk),
         ];
     }
 

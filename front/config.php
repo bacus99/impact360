@@ -133,10 +133,17 @@ if ($intel === null) {
 } else {
     echo '<div class="small mb-2">'
         . htmlspecialchars(sprintf(
-            __('Last refresh: %1$s · %2$d CVEs cached, %3$d in KEV', 'impact360'),
+            __('Last attempt: %1$s · %2$d CVEs cached, %3$d in KEV', 'impact360'),
             $intel['at'] ?? __('never', 'impact360'),
             $intel['rows'],
             $intel['kev_rows']
+        ), ENT_QUOTES, 'UTF-8')
+        . '</div>';
+    echo '<div class="small mb-2">'
+        . htmlspecialchars(sprintf(
+            __('Last success: KEV %1$s · EPSS %2$s', 'impact360'),
+            $intel['kev_ok'] ?? __('never', 'impact360'),
+            $intel['epss_ok'] ?? __('never', 'impact360')
         ), ENT_QUOTES, 'UTF-8')
         . '</div>';
     if ($intel['errors'] !== []) {

@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Vuln Priority: honest about what it didn't see.** The tab now says when the
+  score is *partial* (a scanner source isn't installed or isn't available to
+  the viewer — without naming the missing source) and how many CVEs were scored
+  with neutral exploitability because they have no KEV/EPSS data yet.
+- **Threat-intel freshness is judged on the last success, not the last
+  attempt.** `VulnIntel` now records `kev_ok` / `epss_ok` (advanced only when
+  that feed succeeded). The tab warns when a feed has never succeeded or hasn't
+  for 3+ days (`VulnIntel::STALE_DAYS`); the config page shows both the last
+  attempt and the last success per feed. No schema change (extra keys in the
+  existing `intel_last_refresh` config JSON; older values fall back safely).
+- Scoring weights and tiers are unchanged.
+
 ## [1.4.0] - 2026-11-04
 
 ### Added

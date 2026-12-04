@@ -25,7 +25,7 @@ use GlpiPlugin\Impact360\ImpactMapTab;
 use GlpiPlugin\Impact360\Menu;
 use GlpiPlugin\Impact360\VulnPriorityTab;
 
-define('PLUGIN_IMPACT360_VERSION',          '1.4.0');
+define('PLUGIN_IMPACT360_VERSION',          '1.5.0');
 define('PLUGIN_IMPACT360_MIN_GLPI_VERSION', '11.0.0');
 define('PLUGIN_IMPACT360_MAX_GLPI_VERSION', '11.99.99');
 

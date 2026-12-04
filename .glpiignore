@@ -26,3 +26,5 @@ phpstan.neon*
 *.tar.bz2
 *.tar.gz
 *.zip
+
+build.ps1

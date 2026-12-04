@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-04
+
 ### Added
 - **Vuln Priority: honest about what it didn't see.** The tab now says when the
   score is *partial* (a scanner source isn't installed or isn't available to

@@ -13,30 +13,34 @@
       </short>
       <long>
          <en><![CDATA[
-Impact360 turns GLPI's impact data into an operational dependency map.<br /><br />
-<strong>Key features:</strong><br />
-- Interactive "Impact Map" tab on Computers, Appliances and ITIL objects (Ticket/Change/Problem), with a clean dagre flow layout.<br />
-- Explore mode: start at the focused CI and click a node to reveal its next hop — no sprawl.<br />
-- Application health roll-up on Appliances (worst-of members), dependency-aware: a service is at risk when a CI it depends on is degraded.<br />
-- Application Health board: every Appliance as a health tile, worst-first.<br />
-- Optional observed-traffic overlay sourced from the netstatconnections plugin (real TCP/UDP dependencies) — a soft dependency, gracefully absent when the plugin is not installed.<br />
-- CVE Exposure lookup: enter a CVE id and see every asset open for it across Armis, Nexpose, Defender and Pentest-Tools.com.<br />
-- Vuln Priority tab: de-duplicated per-CI CVE list enriched with CISA KEV and EPSS, ranked by a contextual priority score.<br />
-- Coverage Gaps board: which of Armis, GLPI agent, Defender and Nexpose sees each asset.<br />
+Impact360 turns GLPI's impact data into an operational dependency map.
+
+**Key features**
+
+- Interactive "Impact Map" tab on Computers, Appliances and ITIL objects (Ticket/Change/Problem), with a clean dagre flow layout.
+- Explore mode: start at the focused CI and click a node to reveal its next hop â€” no sprawl.
+- Application health roll-up on Appliances (worst-of members), dependency-aware: a service is at risk when a CI it depends on is degraded.
+- Application Health board: every Appliance as a health tile, worst-first.
+- Optional observed-traffic overlay sourced from the netstatconnections plugin (real TCP/UDP dependencies) â€” a soft dependency, gracefully absent when the plugin is not installed.
+- CVE Exposure lookup: enter a CVE id and see every asset open for it across Armis, Nexpose, Defender and Pentest-Tools.com.
+- Vuln Priority tab: de-duplicated per-CI CVE list enriched with CISA KEV and EPSS, ranked by a contextual priority score.
+- Coverage Gaps board: which of Armis, GLPI agent, Defender and Nexpose sees each asset.
 - Read-only and entity-scoped (except the CVE Exposure lookup, which by design lists every visible asset); coexists with GLPI's native Impact Analysis tab.
          ]]></en>
          <fr><![CDATA[
-Impact360 transforme les données d'impact de GLPI en une carte de dépendances opérationnelle.<br /><br />
-<strong>Fonctionnalités principales :</strong><br />
-- Onglet « Impact Map » interactif sur les Ordinateurs, Appliances et objets ITIL (Ticket/Changement/Problème), avec une disposition « flow » dagre lisible.<br />
-- Mode Explorer : on part du CI sélectionné et un clic révèle le saut suivant — sans surcharge visuelle.<br />
-- Agrégation de santé applicative sur les Appliances (pire des membres), tenant compte des dépendances : un service est à risque quand un CI dont il dépend est dégradé.<br />
-- Tableau de bord de santé des applications : chaque Appliance sous forme de tuile, les plus critiques en premier.<br />
-- Superposition optionnelle du trafic observé via le plugin netstatconnections (dépendances TCP/UDP réelles) — dépendance souple, absente proprement si le plugin n'est pas installé.<br />
-- Recherche CVE Exposure : saisir un identifiant CVE pour voir tous les actifs concernés dans Armis, Nexpose, Defender et Pentest-Tools.com.<br />
-- Onglet Vuln Priority : liste de CVE dédupliquée par CI, enrichie avec CISA KEV et EPSS, classée par un score de priorité contextuel.<br />
-- Tableau Coverage Gaps : quels outils parmi Armis, l'agent GLPI, Defender et Nexpose voient chaque actif.<br />
-- En lecture seule et restreint par entité (sauf la recherche CVE Exposure, qui liste volontairement tous les actifs visibles) ; coexiste avec l'onglet natif d'analyse d'impact de GLPI.
+Impact360 transforme les donnÃ©es d'impact de GLPI en une carte de dÃ©pendances opÃ©rationnelle.
+
+**FonctionnalitÃ©s principales**
+
+- Onglet Â« Impact Map Â» interactif sur les Ordinateurs, Appliances et objets ITIL (Ticket/Changement/ProblÃ¨me), avec une disposition Â« flow Â» dagre lisible.
+- Mode Explorer : on part du CI sÃ©lectionnÃ© et un clic rÃ©vÃ¨le le saut suivant â€” sans surcharge visuelle.
+- AgrÃ©gation de santÃ© applicative sur les Appliances (pire des membres), tenant compte des dÃ©pendances : un service est Ã  risque quand un CI dont il dÃ©pend est dÃ©gradÃ©.
+- Tableau de bord de santÃ© des applications : chaque Appliance sous forme de tuile, les plus critiques en premier.
+- Superposition optionnelle du trafic observÃ© via le plugin netstatconnections (dÃ©pendances TCP/UDP rÃ©elles) â€” dÃ©pendance souple, absente proprement si le plugin n'est pas installÃ©.
+- Recherche CVE Exposure : saisir un identifiant CVE pour voir tous les actifs concernÃ©s dans Armis, Nexpose, Defender et Pentest-Tools.com.
+- Onglet Vuln Priority : liste de CVE dÃ©dupliquÃ©e par CI, enrichie avec CISA KEV et EPSS, classÃ©e par un score de prioritÃ© contextuel.
+- Tableau Coverage Gaps : quels outils parmi Armis, l'agent GLPI, Defender et Nexpose voient chaque actif.
+- En lecture seule et restreint par entitÃ© (sauf la recherche CVE Exposure, qui liste volontairement tous les actifs visibles) ; coexiste avec l'onglet natif d'analyse d'impact de GLPI.
          ]]></fr>
       </long>
    </description>
@@ -45,6 +49,7 @@ Impact360 transforme les données d'impact de GLPI en une carte de dépendances 
    <download>https://github.com/bacus99/impact360/releases</download>
    <issues>https://github.com/bacus99/impact360/issues</issues>
    <readme>https://github.com/bacus99/impact360/blob/main/README.md</readme>
+   <changelog>https://github.com/bacus99/impact360/blob/main/CHANGELOG.md</changelog>
 
    <authors>
       <author>Christian Bernard</author>

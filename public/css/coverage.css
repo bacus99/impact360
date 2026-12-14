@@ -82,6 +82,7 @@
 .uxc-cov-dot { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 50%; }
 .uxc-cov-dot.on  { background: var(--uxc-ok); }
 .uxc-cov-dot.off { border: 2px solid var(--uxc-line); }
+.uxc-cov-dot.na  { border: 2px dashed var(--uxc-line); opacity: 0.5; }
 .uxc-cov-tag {
     display: inline-block; margin-left: 0.4rem; padding: 0 0.45rem; border-radius: 4px;
     font-size: 0.72rem; font-weight: 600; color: var(--uxc-bad); border: 1px solid var(--uxc-bad);
@@ -93,6 +94,7 @@
 .uxc-cov-st.st-t { color: var(--uxc-warn); }
 .uxc-cov-st.st-d { color: var(--uxc-purple); }
 .uxc-cov-st.st-u { color: var(--uxc-muted); opacity: 0.6; }
+.uxc-cov-st.st-n { color: var(--uxc-muted); opacity: 0.45; }
 
 .uxc-cov-pager { display: flex; align-items: center; justify-content: center; gap: 0.75rem; margin-top: 0.75rem; }
 .uxc-cov-legend { font-size: 0.78rem; margin-top: 0.75rem; }

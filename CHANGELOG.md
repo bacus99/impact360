@@ -7,6 +7,53 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Appliance data-quality score on the Application Health board.** A second signal next to the health
+  colour (never blended with it): each tile gets a 0-100 badge coloured Good (>= 90) / Fair (70-89) /
+  Poor (< 70), the header counts how many applications are Poor / Fair / Good / Not scored, a
+  **Data quality** filter narrows the board, and the tile tooltip lists the failing rules. A failing
+  *blocker* rule (no owner) forces Poor whatever the percentage. Rules (`DataQuality`): completeness
+  (owner, tier, group in charge, type, manufacturer, installed version, referent editor, number of users,
+  RTO, RPO, DR documentation URL; the last five only for tiers 0-2 or an unset tier), coherence (RTO/RPO
+  not longer than the tier label allows, a successful Black test has a date and a tester, DR data
+  complete and under 12 months old when DR is declared, no non-production host in a production
+  appliance, no unnamed member, every member has a relation). A rule whose source cannot be read is
+  *skipped*, never scored as a failure, and the board says what could not be read.
+- **Export data quality** button (`front/quality_export.php`): one CSV row per failed or unreadable rule,
+  lowest score first (the fix list). Levels print as Good / Fair / Poor; cells starting with `= + - @` or a
+  tab/CR are neutralised against spreadsheet formula injection.
+- Reads the TC Services Fields container (`tcservice`), `webapplications` (version, editor, number of
+  users), the core appliance, group and member tables. Read-only, entity-scoped, no schema change.
+  `DataQualityReader` (GLPI adapter) + `DataQuality` (pure engine), 166 + 56 offline assertions
+  (`tests/dataquality.php`, `tests/dataquality_reader.php`) and a front-end smoke test
+  (`tests/portfolio_smoke.js`). **Not yet run against a live GLPI.** `tools/fields_probe*.{php,sql}` are
+  temporary read-only schema probes, not part of the plugin. A DR declared with the "No Redundancy…"
+  solution fails the DR check; a dropdown value that no longer exists is reported as unreadable, never
+  invented; every skipped source adds a line to the board's "Data quality is partial" banner. The
+  freshness rule (F01) is a placeholder until the attestation phase.
+
+### Changed
+- **Coverage Gaps: sources only count where they can apply.** Only a Computer can run a GLPI agent, and
+  Armis does not scan computers, so for the other asset types (agent) / computers (Armis) the column shows
+  *not applicable* (dashed icon, pattern bit `-`) instead of "No agent" / "Not found". It no longer
+  inflates "Not seen by GLPI agent (computers only)" / "Not seen by Armis (computers excluded)" (percentages
+  are over the applicable assets) and no longer blocks "Seen by every source"; coverage patterns split the
+  two populations. A real sighting still shows (an agent row on a printer, an Armis match on a computer);
+  a scanner's "not found" placeholder on a computer is not a gap. Non-computers keep their "Armis only"
+  membership. Deleted and template assets stay excluded. `tests/coverage.php` (52 assertions).
+- **Application Health board redesigned as a grouped status wall.** A severity
+  breakdown header (Critical / Warning / Healthy / No data with counts and
+  share), **Group by** (Environment / Type / Entity / None), **Group order**
+  (ascending / descending, "Not set" last), **Segment each group by** severity,
+  compact colour-coded tiles with a "+N" overflow for healthy/no-data runs, and
+  a search box. Grouping, ordering, segmenting and search are client-side
+  (`public/js/portfolio.js`, `public/css/portfolio.css`). Tiles keep the same
+  open-destination and tooltip detail (degraded components, dependencies at
+  risk) as the old cards. `ImpactMap::portfolio()` rows gain `env`, `type`,
+  `entity` labels (batched lookups, field/table-guarded). No schema change.
+  GLPI has no business-criticality field on Appliances, so grouping uses the
+  axes GLPI does store.
+
 ## [1.5.0] - 2026-12-04
 
 ### Added

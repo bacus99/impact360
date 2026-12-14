@@ -20,6 +20,7 @@ build
 .build
 node_modules
 tests
+tools
 phpunit.xml*
 phpcs.xml*
 phpstan.neon*

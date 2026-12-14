@@ -1,0 +1,92 @@
+/*
+ * Impact360 - Application Health board styles.
+ * Scoped under .uxc-pf. Every colour derives from GLPI's active palette
+ * (Tabler --tblr-* variables, set per user in My Settings), with literal
+ * fallbacks only — light, dark and custom palettes apply without overrides.
+ * Status tints use color-mix() over the surface colour; a plain tint is
+ * declared first as the fallback for browsers without it.
+ */
+
+.uxc-pf {
+    --uxc-card:  var(--tblr-bg-surface, var(--tblr-card-bg, #ffffff));
+    --uxc-fg:    var(--tblr-body-color, #1d273b);
+    --uxc-muted: var(--tblr-secondary-color, var(--tblr-secondary, #667382));
+    --uxc-line:  var(--tblr-border-color, #e6e7e9);
+    --uxc-crit:  var(--tblr-danger, #d63939);
+    --uxc-warn:  var(--tblr-warning, #f59f00);
+    --uxc-ok:    var(--tblr-success, #2fb344);
+    --uxc-none:  var(--tblr-secondary, #667382);
+
+    color: var(--uxc-fg);
+}
+.uxc-pf .uxc-pf-muted { color: var(--uxc-muted); }
+
+/* status → colour (one place) */
+.uxc-pf-crit    { --c: var(--uxc-crit); }
+.uxc-pf-warn    { --c: var(--uxc-warn); }
+.uxc-pf-ok      { --c: var(--uxc-ok); }
+.uxc-pf-unknown { --c: var(--uxc-none); }
+
+/* severity breakdown header */
+.uxc-pf-breakdown { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; }
+.uxc-pf-chip { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.9rem; }
+.uxc-pf-chip > i { color: var(--c); font-size: 1.1rem; }
+.uxc-pf-chip strong { color: var(--c); }
+
+/* data quality: a second signal, never blended with the health colour above */
+.uxc-pf-q-red    { --c: var(--uxc-crit); }
+.uxc-pf-q-orange { --c: var(--uxc-warn); }
+.uxc-pf-q-green  { --c: var(--uxc-ok); }
+.uxc-pf-q-none   { --c: var(--uxc-none); }
+.uxc-pf-sep { align-self: stretch; width: 1px; background: var(--uxc-line); }
+.uxc-pf-qb {
+    margin-left: 0.4rem; padding: 0 0.3rem; flex: 0 0 auto;
+    border: 1px solid var(--c); border-radius: 3px;
+    font-size: 0.7rem; font-weight: 600; line-height: 1.1rem; color: var(--c);
+    background: var(--uxc-card);
+    background: color-mix(in srgb, var(--c) 18%, var(--uxc-card));
+}
+.uxc-pf-chip.uxc-pf-q-red strong, .uxc-pf-chip.uxc-pf-q-orange strong,
+.uxc-pf-chip.uxc-pf-q-green strong, .uxc-pf-chip.uxc-pf-q-none strong { color: var(--c); }
+
+/* controls */
+.uxc-pf-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; margin-bottom: 1rem; }
+.uxc-pf-ctl { display: inline-flex; align-items: center; gap: 0.4rem; margin: 0; font-size: 0.85rem; }
+.uxc-pf-ctl .form-select { width: auto; min-width: 8rem; }
+.uxc-pf-search { margin-left: auto; max-width: 18rem; }
+
+/* groups + segments */
+.uxc-pf-group { margin-bottom: 1.5rem; }
+.uxc-pf-group-title { font-size: 1rem; font-weight: 600; color: var(--tblr-primary, #206bc4); margin: 0 0 0.5rem; }
+.uxc-pf-seg { display: flex; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.4rem; }
+.uxc-pf-badge {
+    flex: 0 0 1.75rem; height: 1.75rem; display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 4px; color: var(--c);
+    background: var(--uxc-card);
+    background: color-mix(in srgb, var(--c) 18%, var(--uxc-card));
+}
+.uxc-pf-badge:empty { display: none; }
+.uxc-pf-tiles { display: flex; flex-wrap: wrap; gap: 0.4rem; min-width: 0; }
+
+/* tiles */
+.uxc-pf-tile {
+    position: relative; display: flex; align-items: center; min-height: 1.75rem; max-width: 16rem;
+    padding: 0.2rem 0.6rem; border-radius: 3px; font-size: 0.8rem; line-height: 1.15;
+    color: var(--uxc-fg); text-decoration: none;
+    border-left: 3px solid var(--c);
+    background: var(--uxc-card);
+    background: color-mix(in srgb, var(--c) 38%, var(--uxc-card));
+}
+.uxc-pf-tile:hover { filter: brightness(0.95); color: var(--uxc-fg); text-decoration: none; }
+.uxc-pf-tile-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.uxc-pf-tile-dep { margin-left: 0.4rem; font-size: 0.8rem; opacity: 0.75; }
+
+/* "+N" overflow */
+.uxc-pf-more {
+    min-width: 2.25rem; min-height: 1.75rem; padding: 0 0.5rem; font-size: 0.8rem;
+    color: var(--uxc-fg); background: var(--uxc-card);
+    border: 1px solid var(--uxc-line); border-radius: 3px; cursor: pointer;
+}
+.uxc-pf-more:hover { border-color: var(--tblr-primary, #206bc4); }
+
+.uxc-pf-empty { color: var(--uxc-muted); padding: 1rem 0; }

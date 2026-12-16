@@ -24,6 +24,13 @@
  * GLPI agent (glpi_agents, native): 'S' contacted within AGENT_STALE_DAYS,
  * 'T' agent known but stale/never contacted, 'A' no agent.
  * Only 'S' counts as covered.
+ * Applicability: only a Computer can run a GLPI agent (AGENT_ITEMTYPES), and Armis does not
+ * scan computers (ARMIS_EXCLUDED_ITEMTYPES — they are covered by the agent / EDR). For an
+ * itemtype a source cannot apply to, that source's column is 'N' (not applicable) — not 'No
+ * agent' / 'Not found'. Only a real sighting ('S' / 'T', e.g. an agent row on a printer, an
+ * Armis match on a computer) replaces 'N'; a 'not found' placeholder row does not. 'N' is
+ * neither a gap nor coverage: it leaves that source's "not seen by" count and the "seen by
+ * every source" test, and its pattern bit is '-'.
  *
  * GLPI 11 custom assets share glpi_assets_assets; the base query applies the
  * itemtype's getSystemSQLCriteria() (its asset definition) and skips the type
@@ -55,6 +62,10 @@ namespace GlpiPlugin\Impact360;
 class CoverageMatrix
 {
     public const AGENT_STALE_DAYS = 30;
+    /** The only itemtypes that can run a GLPI agent; every other type is 'not applicable' in that column. */
+    public const AGENT_ITEMTYPES  = ['Computer'];
+    /** Armis does not scan these: their Armis column is 'not applicable' unless Armis really matched one. */
+    public const ARMIS_EXCLUDED_ITEMTYPES = ['Computer'];
     public const MAX_ASSETS       = 50000;
     public const PAGE_SIZE        = 100;
 
@@ -64,9 +75,14 @@ class CoverageMatrix
     public const STALE      = 'T';
     /** Defender knows the device (network discovery) but it isn't onboarded — no EDR. */
     public const DISCOVERED = 'D';
+    /** The source cannot apply to this itemtype (a printer has no GLPI agent, Armis does not scan computers): neither covered nor a gap. */
+    public const NOT_APPLICABLE = 'N';
+    /** Pattern bit for NOT_APPLICABLE ('1' seen, '0' anything else). */
+    public const BIT_NA = '-';
 
     /** Precedence when an asset has several rows for one source: best state wins. */
     private const RANK = [
+        self::NOT_APPLICABLE => -1,   // any real sighting (e.g. an agent row on a printer) replaces it
         self::UNCHECKED  => 0,
         self::NOT_FOUND  => 1,
         self::DISCOVERED => 2,
@@ -89,6 +105,7 @@ class CoverageMatrix
             'none'   => '0',
             'last'   => 'last_seen',
             'stale_days' => 30,
+            'except_itemtypes' => self::ARMIS_EXCLUDED_ITEMTYPES,
         ],
         'agent' => [
             'label'  => 'GLPI agent',
@@ -96,6 +113,7 @@ class CoverageMatrix
             'table'  => 'glpi_agents',
             'last'   => 'last_contact',
             'stale_days' => self::AGENT_STALE_DAYS,
+            'only_itemtypes' => self::AGENT_ITEMTYPES,
         ],
         'defender' => [
             'label'  => 'Defender',
@@ -310,7 +328,7 @@ class CoverageMatrix
                     $id = (int) $r['id'];
                     $state = [];
                     foreach ($sources as $k => $src) {
-                        $state[$k] = !empty($src['native']) ? self::NOT_FOUND : self::UNCHECKED;
+                        $state[$k] = self::initialState($src, $t);
                     }
                     $base[$id] = count($rows);
                     $rows[] = [
@@ -386,6 +404,12 @@ class CoverageMatrix
                             }
                         }
 
+                        // Not applicable stays so unless the source REALLY saw the asset: a "not found"
+                        // placeholder (Armis checks every GLPI item, computers included) is no gap.
+                        if ($rows[$i]['s'][$k] === self::NOT_APPLICABLE
+                            && !in_array($state, [self::SEEN, self::STALE], true)) {
+                            continue;
+                        }
                         if (self::RANK[$state] > self::RANK[$rows[$i]['s'][$k]]) {
                             $rows[$i]['s'][$k] = $state;
                         }
@@ -404,12 +428,57 @@ class CoverageMatrix
         return ['rows' => $rows, 'last' => $last, 'truncated' => $truncated];
     }
 
-    /** Coverage bits in source order: '1' = seen, '0' = anything else. */
+    /**
+     * Starting state of one source's column for an asset of $itemtype, before any sighting is overlaid:
+     * the GLPI agent is native (a computer with no agent row is NOT_FOUND = "no agent"), but a type
+     * that cannot run an agent is NOT_APPLICABLE; scanner sources start UNCHECKED.
+     *
+     * @param array<string,mixed> $src one SOURCES entry
+     */
+    public static function initialState(array $src, string $itemtype): string
+    {
+        if (!self::applies($src, $itemtype)) {
+            return self::NOT_APPLICABLE;
+        }
+        return !empty($src['native']) ? self::NOT_FOUND : self::UNCHECKED;
+    }
+
+    /**
+     * Can this source apply to an asset of $itemtype at all? ('only_itemtypes' = a whitelist,
+     * 'except_itemtypes' = a blacklist; neither = every type.)
+     *
+     * @param array<string,mixed> $src one SOURCES entry
+     */
+    public static function applies(array $src, string $itemtype): bool
+    {
+        if (isset($src['only_itemtypes'])) {
+            return in_array($itemtype, $src['only_itemtypes'], true);
+        }
+        if (isset($src['except_itemtypes'])) {
+            return !in_array($itemtype, $src['except_itemtypes'], true);
+        }
+        return true;
+    }
+
+    /** Short "scope" suffix for a source's headline tile, '' when it applies to every type. */
+    public static function scopeNote(array $src): string
+    {
+        if (isset($src['only_itemtypes'])) {
+            return __('computers only', 'impact360');
+        }
+        if (isset($src['except_itemtypes'])) {
+            return __('computers excluded', 'impact360');
+        }
+        return '';
+    }
+
+    /** Coverage bits in source order: '1' = seen, '-' = not applicable, '0' = anything else. */
     public static function bits(array $row, array $keys): string
     {
         $b = '';
         foreach ($keys as $k) {
-            $b .= (($row['s'][$k] ?? '') === self::SEEN) ? '1' : '0';
+            $st = $row['s'][$k] ?? '';
+            $b .= $st === self::SEEN ? '1' : ($st === self::NOT_APPLICABLE ? self::BIT_NA : '0');
         }
         return $b;
     }
@@ -427,14 +496,17 @@ class CoverageMatrix
                 if ($i === false) {
                     return false;
                 }
-                return $bits === str_pad('', $i, '0') . '1' . str_pad('', count($keys) - $i - 1, '0');
+                // Armis sees it and no other source does; a source that cannot apply ('-') is no gap.
+                $rest = substr($bits, 0, $i) . substr($bits, $i + 1);
+                return ($bits[$i] ?? '') === '1' && strspn($rest, '0' . self::BIT_NA) === strlen($rest);
             case 'missing':
                 $i = array_search($src, $keys, true);
                 return $i !== false && $bits[$i] === '0';
             case 'none':
                 return strpos($bits, '1') === false;
             case 'full':
-                return strpos($bits, '0') === false;
+                // Every source that can apply sees it (a '-' is neither seen nor missing).
+                return strpos($bits, '0') === false && strpos($bits, '1') !== false;
             case 'pattern':
                 return $bits === $pattern;
             default:
@@ -465,7 +537,7 @@ class CoverageMatrix
             $src = '';
         }
         $p = (string) ($get['p'] ?? '');
-        if (preg_match('/^[01]{' . count($keys) . '}$/', $p) !== 1) {
+        if (preg_match('/^[01\-]{' . count($keys) . '}$/', $p) !== 1) {
             $p = '';
         }
         if (($view === 'missing' && $src === '') || ($view === 'pattern' && $p === '')
@@ -551,6 +623,13 @@ class CoverageMatrix
                 );
             case self::DISCOVERED:
                 return __('Discovered, not onboarded (no EDR)', 'impact360');
+            case self::NOT_APPLICABLE:
+                if ($isAgent) {
+                    return __('Not applicable (only computers run a GLPI agent)', 'impact360');
+                }
+                return isset($src['except_itemtypes'])
+                    ? __('Not applicable (Armis does not scan computers)', 'impact360')
+                    : __('Not applicable', 'impact360');
             case self::NOT_FOUND:
                 return $isAgent ? __('No agent', 'impact360') : __('Not found', 'impact360');
             default:

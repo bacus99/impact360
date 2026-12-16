@@ -80,7 +80,19 @@ $countView = static function (string $view, string $src = '', string $p = '') us
     }
     return $n;
 };
-$pct = static fn(int $n): string => $total > 0 ? number_format(100 * $n / $total, 1) . '%' : '—';
+$pct = static fn(int $n, ?int $den = null): string => ($den ?? $total) > 0 ? number_format(100 * $n / ($den ?? $total), 1) . '%' : '—';
+
+// Assets a source can apply to (the GLPI agent only runs on computers, Armis does not scan them): the
+// "not seen" percentage is measured against these, not against every asset.
+$applicable = [];
+foreach ($keys as $i => $k) {
+    $applicable[$k] = $total;
+    foreach ($scope as $r) {
+        if (($r['s'][$k] ?? '') === CoverageMatrix::NOT_APPLICABLE) {
+            $applicable[$k]--;
+        }
+    }
+}
 
 Html::header(__('Coverage Gaps', 'impact360'), $_SERVER['PHP_SELF'], 'plugins', 'impact360');
 
@@ -151,21 +163,26 @@ if (isset($sources['armis'])) {
         $countView('armis_only'), 'bad', $sub];
 }
 foreach ($sources as $k => $src) {
-    $tiles[] = ['missing', $k, '', sprintf(__('Not seen by %s', 'impact360'), $src['label']),
-        $countView('missing', $k), 'warn', null];
+    $scope_note = CoverageMatrix::scopeNote($src);
+    $tiles[] = ['missing', $k, '', $scope_note === ''
+            ? sprintf(__('Not seen by %s', 'impact360'), $src['label'])
+            : sprintf(__('Not seen by %1$s (%2$s)', 'impact360'), $src['label'], $scope_note),
+        $countView('missing', $k), 'warn', null, $applicable[$k]];
 }
 $tiles[] = ['none', '', '', __('Seen by no source', 'impact360'), $countView('none'), 'bad', null];
 $tiles[] = ['full', '', '', __('Seen by every source', 'impact360'), $countView('full'), 'ok', null];
 
 echo '<div class="uxc-cov-tiles">';
-foreach ($tiles as [$view, $src, $p, $label, $n, $tone, $sub]) {
+foreach ($tiles as $tile) {
+    [$view, $src, $p, $label, $n, $tone, $sub] = $tile;
+    $den = $tile[7] ?? null;   // denominator for the percentage (default: every asset)
     $active = $f['view'] === $view && $f['src'] === $src;
     echo '<a class="uxc-cov-tile tone-' . $e($tone) . ($active ? ' is-active' : '') . '" href="'
         . $e($url(['view' => $view === 'all' ? '' : $view, 'src' => $src])) . '">';
     echo '<div class="uxc-cov-tile-n">' . (int) $n . '</div>';
     echo '<div class="uxc-cov-tile-l">' . $e($label) . '</div>';
     if ($view !== 'all') {
-        echo '<div class="uxc-cov-tile-p">' . $e($pct((int) $n)) . '</div>';
+        echo '<div class="uxc-cov-tile-p">' . $e($pct((int) $n, $den)) . '</div>';
     }
     if ($sub !== null) {
         echo '<div class="uxc-cov-tile-s">' . $e($sub);
@@ -197,7 +214,9 @@ foreach ($patterns as $bits => $n) {
     foreach (str_split($bits) as $bit) {
         echo '<td class="c">' . ($bit === '1'
             ? '<span class="uxc-cov-dot on" title="' . $e(__('Seen', 'impact360')) . '"></span>'
-            : '<span class="uxc-cov-dot off" title="' . $e(__('Not seen', 'impact360')) . '"></span>') . '</td>';
+            : ($bit === CoverageMatrix::BIT_NA
+                ? '<span class="uxc-cov-dot na" title="' . $e(__('Not applicable', 'impact360')) . '"></span>'
+                : '<span class="uxc-cov-dot off" title="' . $e(__('Not seen', 'impact360')) . '"></span>')) . '</td>';
     }
     echo '<td class="r"><strong>' . (int) $n . '</strong></td>';
     echo '<td class="r uxc-muted">' . $e($pct((int) $n)) . '</td>';
@@ -255,9 +274,10 @@ if ($page === []) {
                 CoverageMatrix::STALE      => '<i class="ti ti-clock-exclamation"></i>',
                 CoverageMatrix::DISCOVERED => '<i class="ti ti-shield-off"></i>',
                 CoverageMatrix::NOT_FOUND  => '<i class="ti ti-circle-x"></i>',
+                CoverageMatrix::NOT_APPLICABLE => '<i class="ti ti-circle-dashed"></i>',
                 default                    => '<i class="ti ti-minus"></i>',
             };
-            echo '<td class="c uxc-cov-st st-' . $e(strtolower($st === '-' ? 'u' : $st)) . '" title="' . $e($title) . '">'
+            echo '<td class="c uxc-cov-st st-' . $e(strtolower($st === CoverageMatrix::UNCHECKED ? 'u' : $st)) . '" title="' . $e($title) . '">'
                 . $glyph . '</td>';
         }
         echo '</tr>';
@@ -294,6 +314,8 @@ echo '<div class="uxc-cov-legend uxc-muted">'
     ))
     . ' &nbsp; <span class="uxc-cov-st st-d"><i class="ti ti-shield-off"></i></span> '
     . $e(__('Defender: discovered on the network, not onboarded (no EDR)', 'impact360'))
+    . ' &nbsp; <span class="uxc-cov-st st-n"><i class="ti ti-circle-dashed"></i></span> '
+    . $e(__('not applicable — only computers run a GLPI agent, and Armis does not scan computers', 'impact360'))
     . ' &nbsp; <span class="uxc-cov-st st-u"><i class="ti ti-minus"></i></span> ' . $e(__('never checked by that source', 'impact360'))
     . '. ' . $e(__('Only "seen" counts as covered.', 'impact360'))
     . '</div>';

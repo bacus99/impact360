@@ -820,7 +820,11 @@ class ImpactMap
      * up health, worst-first. Drives the Application Health board. Capped to keep
      * the per-appliance roll-up queries bounded; the board notes when capped.
      *
-     * @return list<array{id:int,name:string,level:?string,total:int,degraded:int,deps_degraded:int}>
+     * `env` / `type` / `entity` are display labels ('' when unset) used by the
+     * board's "Group by" selector; GLPI has no business-criticality field on
+     * Appliances, so those are the grouping axes it can offer.
+     *
+     * @return list<array{id:int,name:string,level:?string,total:int,degraded:int,deps_degraded:int,env:string,type:string,entity:string}>
      */
     public static function portfolio(int $limit = 200): array
     {
@@ -831,15 +835,60 @@ class ImpactMap
         }
         $crit = \getEntitiesRestrictCriteria('glpi_appliances', '', '', true);
 
-        $out = [];
+        // Optional grouping columns: id column → [lookup table, name column].
+        $lookups = [];
+        foreach ([
+            'appliances_environments_id' => ['glpi_appliances_environments', 'name'],
+            'appliancetypes_id'          => ['glpi_appliancetypes', 'name'],
+            'entities_id'                => ['glpi_entities', 'completename'],
+        ] as $col => $lk) {
+            if ($DB->fieldExists('glpi_appliances', $col) && $DB->tableExists($lk[0])) {
+                $lookups[$col] = $lk;
+            }
+        }
+
+        $out  = [];
+        $rows = [];
         try {
             foreach ($DB->request([
-                'SELECT' => ['id', 'name'],
+                'SELECT' => array_merge(['id', 'name'], array_keys($lookups)),
                 'FROM'   => 'glpi_appliances',
                 'WHERE'  => array_merge(['is_deleted' => 0], $crit),
                 'ORDER'  => ['name ASC'],
                 'LIMIT'  => $limit,
             ]) as $r) {
+                $rows[] = $r;
+            }
+        } catch (\Throwable $e) {
+            return $out;
+        }
+
+        // One batched name lookup per grouping axis.
+        $labels = [];
+        foreach ($lookups as $col => [$tbl, $nameCol]) {
+            $ids = array_values(array_unique(array_filter(array_map(
+                static fn(array $r): int => (int) ($r[$col] ?? 0),
+                $rows
+            ))));
+            $labels[$col] = [];
+            if ($ids === []) {
+                continue;
+            }
+            try {
+                foreach ($DB->request([
+                    'SELECT' => ['id', $nameCol],
+                    'FROM'   => $tbl,
+                    'WHERE'  => ['id' => $ids],
+                ]) as $l) {
+                    $labels[$col][(int) $l['id']] = (string) $l[$nameCol];
+                }
+            } catch (\Throwable $e) {
+                // leave this axis unlabelled
+            }
+        }
+
+        try {
+            foreach ($rows as $r) {
                 $id   = (int) $r['id'];
                 $roll = self::rollupHealth('Appliance', $id);
                 $out[] = [
@@ -849,6 +898,9 @@ class ImpactMap
                     'total'         => (int) $roll['total'],
                     'degraded'      => (int) ($roll['counts']['warn'] + $roll['counts']['crit']),
                     'deps_degraded' => (int) $roll['deps_degraded'],
+                    'env'           => $labels['appliances_environments_id'][(int) ($r['appliances_environments_id'] ?? 0)] ?? '',
+                    'type'          => $labels['appliancetypes_id'][(int) ($r['appliancetypes_id'] ?? 0)] ?? '',
+                    'entity'        => $labels['entities_id'][(int) ($r['entities_id'] ?? 0)] ?? '',
                 ];
             }
         } catch (\Throwable $e) {

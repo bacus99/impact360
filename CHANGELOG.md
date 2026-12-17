@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-17
+
 ### Added
 - **Appliance data-quality score on the Application Health board.** A second signal next to the health
   colour (never blended with it): each tile gets a 0-100 badge coloured Good (>= 90) / Fair (70-89) /
@@ -31,32 +33,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   solution fails the DR check; a dropdown value that no longer exists is reported as unreadable, never
   invented; every skipped source adds a line to the board's "Data quality is partial" banner. The
   freshness rule (F01) is a placeholder until the attestation phase.
-
-### Changed
-- **Coverage Gaps: sources only count where they can apply.** Only a Computer can run a GLPI agent, and
-  Armis does not scan computers, so for the other asset types (agent) / computers (Armis) the column shows
-  *not applicable* (dashed icon, pattern bit `-`) instead of "No agent" / "Not found". It no longer
-  inflates "Not seen by GLPI agent (computers only)" / "Not seen by Armis (computers excluded)" (percentages
-  are over the applicable assets) and no longer blocks "Seen by every source"; coverage patterns split the
-  two populations. A real sighting still shows (an agent row on a printer, an Armis match on a computer);
-  a scanner's "not found" placeholder on a computer is not a gap. Non-computers keep their "Armis only"
-  membership. Deleted and template assets stay excluded. `tests/coverage.php` (52 assertions).
-- **Application Health board redesigned as a grouped status wall.** A severity
-  breakdown header (Critical / Warning / Healthy / No data with counts and
-  share), **Group by** (Environment / Type / Entity / None), **Group order**
-  (ascending / descending, "Not set" last), **Segment each group by** severity,
-  compact colour-coded tiles with a "+N" overflow for healthy/no-data runs, and
-  a search box. Grouping, ordering, segmenting and search are client-side
-  (`public/js/portfolio.js`, `public/css/portfolio.css`). Tiles keep the same
-  open-destination and tooltip detail (degraded components, dependencies at
-  risk) as the old cards. `ImpactMap::portfolio()` rows gain `env`, `type`,
-  `entity` labels (batched lookups, field/table-guarded). No schema change.
-  GLPI has no business-criticality field on Appliances, so grouping uses the
-  axes GLPI does store.
-
-## [1.5.0] - 2026-12-04
-
-### Added
 - **Vuln Priority: honest about what it didn't see.** The tab now says when the
   score is *partial* (a scanner source isn't installed or isn't available to
   the viewer — without naming the missing source) and how many CVEs were scored
@@ -79,6 +55,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   per that plugin's contract; `interrupted` only warns when the sync is also
   stale (defendersync's `sourceHealth()` uses a 3 h stuck window against its
   own 12 h, so a long healthy pass reads as interrupted).
+
+### Changed
+- **Coverage Gaps: sources only count where they can apply.** Only a Computer can run a GLPI agent, and
+  Armis does not scan computers, so for the other asset types (agent) / computers (Armis) the column shows
+  *not applicable* (dashed icon, pattern bit `-`) instead of "No agent" / "Not found". It no longer
+  inflates "Not seen by GLPI agent (computers only)" / "Not seen by Armis (computers excluded)" (percentages
+  are over the applicable assets) and no longer blocks "Seen by every source"; coverage patterns split the
+  two populations. A real sighting still shows (an agent row on a printer, an Armis match on a computer);
+  a scanner's "not found" placeholder on a computer is not a gap. Non-computers keep their "Armis only"
+  membership. Deleted and template assets stay excluded. `tests/coverage.php` (52 assertions).
+- **Application Health board redesigned as a grouped status wall.** A severity
+  breakdown header (Critical / Warning / Healthy / No data with counts and
+  share), **Group by** (Environment / Type / Entity / None), **Group order**
+  (ascending / descending, "Not set" last), **Segment each group by** severity,
+  compact colour-coded tiles with a "+N" overflow for healthy/no-data runs, and
+  a search box. Grouping, ordering, segmenting and search are client-side
+  (`public/js/portfolio.js`, `public/css/portfolio.css`). Tiles keep the same
+  open-destination and tooltip detail (degraded components, dependencies at
+  risk) as the old cards. `ImpactMap::portfolio()` rows gain `env`, `type`,
+  `entity` labels (batched lookups, field/table-guarded). No schema change.
+  GLPI has no business-criticality field on Appliances, so grouping uses the
+  axes GLPI does store.
 
 ### Fixed
 - `VulnIntel`: a 200 EPSS response without a `data` list now fails the feed
